@@ -31,6 +31,39 @@ export interface CommitSpec {
   rename?: Record<string, string>;
 }
 
+const CHANGES: Record<string, CommitFile['change']> = {
+  A: 'added',
+  M: 'modified',
+  D: 'deleted',
+  R: 'renamed',
+};
+
+// What `git log --reverse --name-status --format=%x00%H%x09%s` prints for the null's
+// configured commits, keeping track of which paths exist so a write is an add or an edit.
+const logOf = (commits: CommitSpec[]): string => {
+  const tracked = new Set(['version.txt']);
+  return commits
+    .map(({ subject, write = {}, remove = [], rename = {} }, index) => {
+      const lines: string[] = [];
+      for (const [from, to] of Object.entries(rename)) {
+        tracked.delete(from);
+        tracked.add(to);
+        lines.push(`R100\t${from}\t${to}`);
+      }
+      for (const path of Object.keys(write)) {
+        lines.push(`${tracked.has(path) ? 'M' : 'A'}\t${path}`);
+        tracked.add(path);
+      }
+      for (const path of remove) {
+        tracked.delete(path);
+        lines.push(`D\t${path}`);
+      }
+      const hash = (index + 1).toString(16).padStart(40, '0');
+      return `\0${hash}\t${subject}\n\n${lines.join('\n')}\n`;
+    })
+    .join('');
+};
+
 // Wraps the local git surface the CLI needs. Real and null share every line above the
 // bottom layer: create() shells out to git, createNull() answers from configured output,
 // so the null behaves exactly like the real thing without running git.
@@ -45,20 +78,24 @@ export class GitWrapper {
   // The null is a repository in a given state, and it keeps that state the way a repository
   // would: a created branch becomes the current one and exists, a commit cleans the tree. It
   // cannot see a file npm or the shell wrote, so it never refuses a commit for having nothing
-  // to commit; that is the real side's own test.
+  // to commit; that is the real side's own test. Its configured commits sit on a branch cut
+  // from a main that tracks `version.txt`, and it answers `git log` with git's own lines.
   static createNull({
     branch = 'main',
     dirty = false,
     behindOrigin = false,
     existingBranches = [],
     versionOnMain = '0.0.0',
+    commits = [],
   }: {
     branch?: string;
     dirty?: boolean;
     behindOrigin?: boolean;
     existingBranches?: string[];
     versionOnMain?: string;
+    commits?: CommitSpec[];
   } = {}): GitWrapper {
+    const log = logOf(commits);
     const state = { branch, dirty, branches: new Set(['main', branch, ...existingBranches]) };
     return new GitWrapper((args) => {
       const [command, ...rest] = args;
@@ -82,6 +119,9 @@ export class GitWrapper {
         state.branch = rest[1] ?? state.branch;
         state.branches.add(state.branch);
         return Promise.resolve('');
+      }
+      if (command === 'log') {
+        return Promise.resolve(log);
       }
       if (command === 'commit') {
         state.dirty = false;
@@ -126,9 +166,33 @@ export class GitWrapper {
     return local === remote;
   }
 
-  commitsInRange(range: string): Promise<Commit[]> {
-    void range;
-    return Promise.resolve([]);
+  // Each commit opens with a NUL, then hash and subject, then git's name-status lines; a
+  // rename names the old path and the new, and the new one is the path that counts.
+  async commitsInRange(range: string): Promise<Commit[]> {
+    const out = await this.runGit([
+      'log',
+      '--reverse',
+      '--find-renames',
+      '--name-status',
+      '--format=%x00%H%x09%s',
+      range,
+    ]);
+    return out
+      .split('\0')
+      .filter((block) => block.trim() !== '')
+      .map((block) => {
+        const [head = '', ...lines] = block.split('\n');
+        const [hash = '', ...subject] = head.split('\t');
+        const files = lines
+          .filter((line) => line.trim() !== '')
+          .map((line) => {
+            const fields = line.split('\t');
+            const status = (fields[0] ?? '').charAt(0);
+            return { path: fields.at(-1) ?? '', change: CHANGES[status] ?? 'modified' };
+          })
+          .sort((a, b) => a.path.localeCompare(b.path));
+        return { hash, subject: subject.join('\t'), files };
+      });
   }
 
   private readonly actionTrackers: GitAction[][] = [];
