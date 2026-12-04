@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { GitWrapper } from '../../src/infrastructure/git.ts';
 import { gitContract, type RepoState } from './gitContract.ts';
@@ -10,13 +10,15 @@ const dirs: string[] = [];
 
 // A throwaway repository with a bare origin, in the state the contract asks for: a tracked
 // file so that `commit --all` has something to stage, an edit to it when dirty, a local
-// commit origin lacks when behind, the manifest origin carries when a version is given.
+// commit origin lacks when behind, the manifest origin carries when a version is given, and
+// the given commits, in order, on a branch `work` cut from main.
 const throwawayRepo = ({
   branch = 'main',
   dirty = false,
   behindOrigin = false,
   existingBranches = [],
   versionOnMain,
+  commits = [],
 }: RepoState) => {
   const dir = mkdtempSync(join(tmpdir(), 'ekohacks-git-'));
   const bare = mkdtempSync(join(tmpdir(), 'ekohacks-origin-'));
@@ -47,6 +49,24 @@ const throwawayRepo = ({
     // The checkout moves on; origin/main is what the wrapper must answer.
     writeFileSync(join(dir, 'package.json'), '{ "version": "9.9.9" }\n');
     git('commit', '-am', 'bump that never reaches origin');
+  }
+  if (commits.length > 0) {
+    git('switch', '-c', 'work');
+  }
+  for (const { subject, write = {}, remove = [], rename = {} } of commits) {
+    for (const [from, to] of Object.entries(rename)) {
+      mkdirSync(dirname(join(dir, to)), { recursive: true });
+      git('mv', from, to);
+    }
+    for (const [path, content] of Object.entries(write)) {
+      mkdirSync(dirname(join(dir, path)), { recursive: true });
+      writeFileSync(join(dir, path), content);
+    }
+    for (const path of remove) {
+      git('rm', '--quiet', path);
+    }
+    git('add', '--all');
+    git('commit', '-m', subject);
   }
   if (dirty) {
     writeFileSync(join(dir, 'version.txt'), '0.5.0\n');

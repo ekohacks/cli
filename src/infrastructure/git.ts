@@ -10,6 +10,27 @@ export type GitAction =
   | { action: 'commitAll'; message: string }
   | { action: 'push' };
 
+// One commit as the steps check reads it: its type is in the subject, its kind of step in
+// the paths it touches and how each one changed. A rename is not an add.
+export interface CommitFile {
+  path: string;
+  change: 'added' | 'modified' | 'deleted' | 'renamed';
+}
+export interface Commit {
+  hash: string;
+  subject: string;
+  files: CommitFile[];
+}
+
+// A commit the null is configured with, and the real side's contract test makes: the files
+// it writes (path to content), removes and renames (old path to new).
+export interface CommitSpec {
+  subject: string;
+  write?: Record<string, string>;
+  remove?: string[];
+  rename?: Record<string, string>;
+}
+
 // Wraps the local git surface the CLI needs. Real and null share every line above the
 // bottom layer: create() shells out to git, createNull() answers from configured output,
 // so the null behaves exactly like the real thing without running git.
@@ -103,6 +124,11 @@ export class GitWrapper {
     const local = (await this.runGit(['rev-parse', 'main'])).trim();
     const remote = (await this.runGit(['rev-parse', 'origin/main'])).trim();
     return local === remote;
+  }
+
+  commitsInRange(range: string): Promise<Commit[]> {
+    void range;
+    return Promise.resolve([]);
   }
 
   private readonly actionTrackers: GitAction[][] = [];

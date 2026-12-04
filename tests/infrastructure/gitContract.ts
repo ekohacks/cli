@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import type { GitWrapper } from '../../src/infrastructure/git.ts';
+import type { CommitSpec, GitWrapper } from '../../src/infrastructure/git.ts';
 
 // The behaviour every GitWrapper must honour, real or null (observatory ADR 0023, rule
 // three). `make` builds a wrapper over a repository in the given state: the real side makes
@@ -13,6 +13,8 @@ export interface RepoState {
   behindOrigin?: boolean;
   existingBranches?: string[];
   versionOnMain?: string;
+  // Commits made in order on a branch `work` cut from main, which tracks `version.txt`.
+  commits?: CommitSpec[];
 }
 export type MakeGit = (state: RepoState) => Promise<GitWrapper>;
 
@@ -65,6 +67,49 @@ export function gitContract(make: MakeGit): void {
 
     expect(await git.workingTreeClean()).toBe(true);
     expect(actions.data).toEqual([{ action: 'commitAll', message: 'chore: release 0.5.0' }]);
+  });
+
+  it('lists the commits in a range oldest first, with each path and how it changed', async () => {
+    const git = await make({
+      commits: [
+        { subject: 'test(steps): a red step', write: { 'tests/steps.test.ts': 'red\n' } },
+        {
+          subject: 'feat(steps): its green',
+          write: { 'src/steps.ts': 'green\n', 'version.txt': '0.5.0\n' },
+        },
+        {
+          subject: 'refactor(steps): a move and a removal',
+          rename: { 'src/steps.ts': 'src/logic/steps.ts' },
+          remove: ['version.txt'],
+        },
+      ],
+    });
+
+    const commits = await git.commitsInRange('main..HEAD');
+
+    expect(commits).toEqual([
+      {
+        hash: expect.stringMatching(/^[0-9a-f]{40}$/),
+        subject: 'test(steps): a red step',
+        files: [{ path: 'tests/steps.test.ts', change: 'added' }],
+      },
+      {
+        hash: expect.stringMatching(/^[0-9a-f]{40}$/),
+        subject: 'feat(steps): its green',
+        files: [
+          { path: 'src/steps.ts', change: 'added' },
+          { path: 'version.txt', change: 'modified' },
+        ],
+      },
+      {
+        hash: expect.stringMatching(/^[0-9a-f]{40}$/),
+        subject: 'refactor(steps): a move and a removal',
+        files: [
+          { path: 'src/logic/steps.ts', change: 'renamed' },
+          { path: 'version.txt', change: 'deleted' },
+        ],
+      },
+    ]);
   });
 
   it('pushes the current branch to origin and records it', async () => {
