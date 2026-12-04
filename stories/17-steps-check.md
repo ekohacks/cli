@@ -34,19 +34,23 @@ is not failed. It is named with those files as a note, because a stub that compi
 from an implementation.
 
 d. **A green commit carries no new specification.** A `feat` or `fix` commit that touches
-a test file fails, with one exception: in the AGENTS.md flip, every changed test line
-only turns `it.fails(` or `it.todo(` into `it(`. That is judged on the diff, not the path.
+a test file fails. Under observatory ADR 0024 no `it.fails` waits on `main` to be flipped,
+so a green commit has no reason to change a test.
 
 e. **Every green has a red before it.** A `feat` or `fix` commit with no unpaired `test`
-commit earlier in the range fails: production code nobody specified first. A `test`
-commit left unpaired at the end of the range is reported as waiting for its green, not
-failed, because a branch mid-work sits exactly there.
+commit earlier in the range fails: production code nobody specified first.
 
-f. **Neutral commits stay neutral.** A `refactor` may touch tests and production together.
+f. **A branch that ends on red is not ready to push.** ADR 0024 makes the push the
+integration: a red step stays local until its green is committed, and both go up
+together. A `test` commit left unpaired at the end of the range is reported as waiting
+for its green, and the command exits non-zero with "not ready to push", so it can run
+before a push the way the gate does.
+
+g. **Neutral commits stay neutral.** A `refactor` may touch tests and production together.
 That is what a rename does. It passes as long as it adds no test file. A new test file
 in a refactor is a red step in disguise and fails.
 
-g. **The command reports.** `ekohacks steps check` reads `main..HEAD` by default, or the
+h. **The command reports.** `ekohacks steps check` reads `main..HEAD` by default, or the
 range given as `ekohacks steps check <range>`, prints one line per commit (kind, hash,
 subject, then pass, note or fail with the reason), and exits 0 when nothing fails. The
 shell reads git; the policy judges.
@@ -59,7 +63,8 @@ shell reads git; the policy judges.
   the backslash fix pass.
 - A null history with a `feat` that adds a test, a `feat` with no `test` before it and a
   refactor that adds a test file fails on each one, by name.
-- A null history whose green commit only flips `it.fails` to `it` passes.
+- A null history that ends on a `test` commit exits non-zero, naming the red commit that
+  waits for its green.
 - Story 16's red commit `ad8b657` is reported as a note naming `src/logic/gate.ts`.
 - Every behaviour is pinned against the null git wrapper. No mocks, no spies, and nothing
   is executed but git.
@@ -67,7 +72,6 @@ shell reads git; the policy judges.
 ## Not in this story
 
 Proving a red commit fails and its green commit passes, which needs a checkout and a run
-of each one. Whether a red commit bound for `main` must use `it.fails`, which the pairing
-skill and AGENTS.md do not yet agree on. Squash-merged history, where one commit is a
+of each one. Squash-merged history, where one commit is a
 whole pull request and has no steps to judge. Wiring the check into `gate check` or CI,
 which waits until running it by hand is boring.
