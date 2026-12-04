@@ -12,7 +12,15 @@ export interface StepsReport {
   lines: StepLine[];
 }
 
-export const stepsCheck = (commits: Commit[]): StepsReport => {
-  void commits;
-  return { lines: [] };
+// The Conventional Commits type opens the subject, before any scope or `!`: a test is the
+// red step, a feature or fix the green one, and everything else moves no step.
+const kindOf = (subject: string): StepKind => {
+  const type = /^[a-z]+/.exec(subject)?.[0];
+  if (type === 'test') return 'red';
+  if (type === 'feat' || type === 'fix') return 'green';
+  return 'neutral';
 };
+
+export const stepsCheck = (commits: Commit[]): StepsReport => ({
+  lines: commits.map(({ hash, subject }) => ({ hash, subject, kind: kindOf(subject) })),
+});
