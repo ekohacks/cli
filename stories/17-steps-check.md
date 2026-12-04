@@ -19,9 +19,9 @@ made ADR 0023 one: the branch's commits go in, and the out-of-order steps come b
 Each behaviour is one red/green loop, red committed and reviewed before green is written.
 
 a. **The wrapper reads a range.** The git wrapper learns to list the commits in a range,
-oldest first, each with its hash, its subject and the paths it touches, and to answer a
-commit's diff for given paths. The null answers from configured commits. Both go on the
-git contract list (ADR 0023, rule three).
+oldest first, each with its hash, its subject and the paths it touches, and how each one
+changed: added, modified, deleted or renamed, since a rename is not an add. The null
+answers from configured commits. Both go on the git contract list (ADR 0023, rule three).
 
 b. **Every commit gets a kind.** The Conventional Commits type in the subject decides it:
 `test` is red; `feat` and `fix` are green; `refactor`, `chore`, `docs`, `style`, `ci` and
