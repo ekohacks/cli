@@ -4,17 +4,19 @@ Everything ordinary about this repo — stack, layout, testing style, workflow �
 `README.md`, `stories/`, and `package.json`. Read those. Only non-discoverable landmines
 live here; when a line's underlying cause gets fixed, delete the line.
 
-- A failing test is the specification for the next piece of work, reviewed before any
-  production code exists, on the pull request and not on `main`: the red commit first, the
-  green commit second, and `main` receives only green, so the publish rail and the full
-  suite in pre-push always stand on a green trunk. A specification that must wait on
-  `main` unimplemented is committed as `it.fails` (or `it.todo` while it has no body) and
-  flipped to `it` in the green commit; `it.fails` passes while the test fails for any
-  reason, so the red commit must show the failure you meant. Make it green by writing
-  production code; never edit a committed red test to make it pass, and never commit
-  production code in the same commit as the test that specifies it. The gate contract
-  behind this is ADR 0023 in the observatory repository (`docs/adr/0023-one-gate-script-for-every-repo-green-trunk.md`),
-  decided 2026-11-02; the pre-push hook runs `npm run gate`, the whole of it.
+- A failing test is the specification for the next piece of work, committed on its own
+  and reviewed in the pairing loop before any production code exists: the red commit
+  first, the green commit second. A red commit stays local until its green is committed;
+  a push is an integration, both go up together, and every integration leaves `main`
+  green, so the publish rail and the full suite in pre-push always stand on a green
+  trunk. Red commits on `main` are therefore expected, typed `test:`; `git bisect run`
+  skips them by exiting 125. No `it.fails` or `it.todo` waits on `main`: a specification
+  not ready to build is a story. Make it green by writing production code; never edit a
+  committed red test to make it pass, and never commit production code in the same commit
+  as the test that specifies it (a stub that lets the test type-check is fine). The gate
+  is ADR 0023 in the observatory repository (`docs/adr/0023-one-gate-script-for-every-repo-green-trunk.md`);
+  the red-test rule is ADR 0024 (`docs/adr/0024-a-red-step-is-reviewed-in-the-pair-and-integrated-with-its-green.md`),
+  decided 2026-12-04. The pre-push hook runs `npm run gate`, the whole of it.
 - There is deliberately no build step in development. The `.ts` files run directly on
   Node 24's type stripping, so the explicit `.ts` extensions in imports are load-bearing
   — don't "correct" them to `.js`, and don't add a dev-time build or a bundler. The one
