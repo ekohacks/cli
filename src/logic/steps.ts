@@ -19,8 +19,10 @@ export interface StepsReport {
 
 // The Conventional Commits type opens the subject, before any scope or `!`: a test is the
 // red step, a feature or fix the green one, and everything else moves no step.
+const typeOf = (subject: string): string | undefined => /^[a-z]+/.exec(subject)?.[0];
+
 const kindOf = (subject: string): StepKind => {
-  const type = /^[a-z]+/.exec(subject)?.[0];
+  const type = typeOf(subject);
   if (type === 'test') return 'red';
   if (type === 'feat' || type === 'fix') return 'green';
   return 'neutral';
@@ -36,8 +38,11 @@ type Judgement = Pick<StepLine, 'verdict' | 'reason'>;
 // A red step may add a stub so its test type-checks, and only a reader can tell a stub from
 // an implementation, so production in a red commit is named, not failed. A green step
 // carries no new specification: a test it touches belongs in a red step of its own. And a
-// green with no red waiting for it is production nobody specified first.
-const judge = (kind: StepKind, files: Commit['files'], redWaiting: boolean): Judgement => {
+// green with no red waiting for it is production nobody specified first. A refactor may move
+// tests and production together, which is what a rename does, but a test file it adds is a
+// red step in disguise.
+const judge = (subject: string, files: Commit['files'], redWaiting: boolean): Judgement => {
+  const kind = kindOf(subject);
   const paths = files.map(({ path }) => path);
   const production = paths.filter(isProduction);
   const tests = paths.filter(isTest);
@@ -59,6 +64,15 @@ const judge = (kind: StepKind, files: Commit['files'], redWaiting: boolean): Jud
       reason: `a green step that touches tests: ${tests.join(', ')}; a test is specified in its own red step`,
     };
   }
+  const addedTests = files
+    .filter(({ path, change }) => change === 'added' && isTest(path))
+    .map(({ path }) => path);
+  if (typeOf(subject) === 'refactor' && addedTests.length > 0) {
+    return {
+      verdict: 'fail',
+      reason: `a refactor that adds a test: ${addedTests.join(', ')}; a new test is a red step`,
+    };
+  }
   return { verdict: 'pass' };
 };
 
@@ -69,7 +83,7 @@ export const stepsCheck = (commits: Commit[]): StepsReport => {
   let redsWaiting = 0;
   const lines = commits.map(({ hash, subject, files }) => {
     const kind = kindOf(subject);
-    const line = { hash, subject, kind, ...judge(kind, files, redsWaiting > 0) };
+    const line = { hash, subject, kind, ...judge(subject, files, redsWaiting > 0) };
     if (kind === 'red') redsWaiting += 1;
     if (kind === 'green' && redsWaiting > 0) redsWaiting -= 1;
     return line;
