@@ -33,8 +33,9 @@ type Judgement = Pick<StepLine, 'verdict' | 'reason'>;
 
 // A red step may add a stub so its test type-checks, and only a reader can tell a stub from
 // an implementation, so production in a red commit is named, not failed. A green step
-// carries no new specification: a test it touches belongs in a red step of its own.
-const judge = (kind: StepKind, files: Commit['files']): Judgement => {
+// carries no new specification: a test it touches belongs in a red step of its own. And a
+// green with no red waiting for it is production nobody specified first.
+const judge = (kind: StepKind, files: Commit['files'], redWaiting: boolean): Judgement => {
   const paths = files.map(({ path }) => path);
   const production = paths.filter(isProduction);
   const tests = paths.filter(isTest);
@@ -42,6 +43,12 @@ const judge = (kind: StepKind, files: Commit['files']): Judgement => {
     return {
       verdict: 'note',
       reason: `a red step that touches production: ${production.join(', ')}; check it is only a stub`,
+    };
+  }
+  if (kind === 'green' && !redWaiting) {
+    return {
+      verdict: 'fail',
+      reason: 'a green step with no red before it: production nobody specified first',
     };
   }
   if (kind === 'green' && tests.length > 0) {
@@ -53,9 +60,16 @@ const judge = (kind: StepKind, files: Commit['files']): Judgement => {
   return { verdict: 'pass' };
 };
 
-export const stepsCheck = (commits: Commit[]): StepsReport => ({
-  lines: commits.map(({ hash, subject, files }) => {
+// Each red pays for one green: a red waits until the next green takes it, and a green that
+// finds none waiting fails.
+export const stepsCheck = (commits: Commit[]): StepsReport => {
+  let redsWaiting = 0;
+  const lines = commits.map(({ hash, subject, files }) => {
     const kind = kindOf(subject);
-    return { hash, subject, kind, ...judge(kind, files) };
-  }),
-});
+    const line = { hash, subject, kind, ...judge(kind, files, redsWaiting > 0) };
+    if (kind === 'red') redsWaiting += 1;
+    if (kind === 'green' && redsWaiting > 0) redsWaiting -= 1;
+    return line;
+  });
+  return { lines };
+};
