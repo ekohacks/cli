@@ -115,4 +115,24 @@ describe('stepsCheck', () => {
       },
     ]);
   });
+
+  it('names the reds still waiting at the end, and a branch is ready only with none and no failure', () => {
+    const spec: Commit['files'] = [{ path: 'tests/logic/steps.test.ts', change: 'modified' }];
+    const code: Commit['files'] = [{ path: 'src/logic/steps.ts', change: 'modified' }];
+    const endsOnRed = stepsCheck([
+      commit('test(steps): rule (e)', spec),
+      commit('feat(steps): rule (e)', code),
+      commit('test(steps): rule (f)', spec),
+    ]);
+    const endsOnGreen = stepsCheck([
+      commit('test(steps): rule (e)', spec),
+      commit('feat(steps): rule (e)', code),
+    ]);
+    const failsOnTheWay = stepsCheck([commit('feat(steps): nobody specified this', code)]);
+
+    expect(endsOnRed.waiting.map(({ subject }) => subject)).toEqual(['test(steps): rule (f)']);
+    expect(endsOnRed.lines.at(-1)?.verdict).toBe('pass');
+    expect(endsOnGreen.waiting).toEqual([]);
+    expect([endsOnRed.ready, endsOnGreen.ready, failsOnTheWay.ready]).toEqual([false, true, false]);
+  });
 });

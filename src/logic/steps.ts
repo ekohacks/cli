@@ -13,6 +13,8 @@ export interface StepLine {
 
 export interface StepsReport {
   lines: StepLine[];
+  waiting: StepLine[];
+  ready: boolean;
 }
 
 // The Conventional Commits type opens the subject, before any scope or `!`: a test is the
@@ -71,5 +73,5 @@ export const stepsCheck = (commits: Commit[]): StepsReport => {
     if (kind === 'green' && redsWaiting > 0) redsWaiting -= 1;
     return line;
   });
-  return { lines };
+  return { lines, waiting: [], ready: true };
 };
