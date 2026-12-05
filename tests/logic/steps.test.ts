@@ -59,10 +59,16 @@ describe('stepsCheck', () => {
 
   it('fails a green commit that touches a test, naming the tests', () => {
     const report = stepsCheck([
+      commit('test(contracts): one list of behaviour per wrapper', [
+        { path: 'tests/infrastructure/gitContract.ts', change: 'added' },
+      ]),
       commit('feat(contracts): the nulls answer as the real ones do', [
         { path: 'src/infrastructure/git.ts', change: 'modified' },
         { path: 'tests/infrastructure/git.integration.test.ts', change: 'modified' },
         { path: 'tests/infrastructure/gitContract.ts', change: 'modified' },
+      ]),
+      commit('test(ship): resume at the gate', [
+        { path: 'tests/logic/ship.test.ts', change: 'modified' },
       ]),
       commit('fix(ship): resume at the gate', [
         { path: 'src/logic/ship.ts', change: 'modified' },
@@ -71,11 +77,13 @@ describe('stepsCheck', () => {
     ]);
 
     expect(report.lines.map(({ verdict, reason }) => ({ verdict, reason }))).toEqual([
+      { verdict: 'pass', reason: undefined },
       {
         verdict: 'fail',
         reason:
           'a green step that touches tests: tests/infrastructure/git.integration.test.ts, tests/infrastructure/gitContract.ts; a test is specified in its own red step',
       },
+      { verdict: 'pass', reason: undefined },
       { verdict: 'pass', reason: undefined },
     ]);
   });
