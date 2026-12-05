@@ -87,4 +87,32 @@ describe('stepsCheck', () => {
       { verdict: 'pass', reason: undefined },
     ]);
   });
+
+  it('fails a green commit with no red before it, and each red pays for one green', () => {
+    const src = (path: string): Commit['files'] => [{ path, change: 'modified' }];
+    const spec = (path: string): Commit['files'] => [{ path, change: 'added' }];
+    const report = stepsCheck([
+      commit('feat(alias): eko, a short alias', src('src/cli.ts')),
+      commit('test(gate): a continued line is one line', spec('tests/logic/gate.test.ts')),
+      commit('chore(gate): format:check reads tracked files', src('package.json')),
+      commit('feat(gate): join continued lines', src('src/logic/gate.ts')),
+      commit('fix(gate): and a second green on the same red', src('src/logic/gate.ts')),
+    ]);
+
+    expect(report.lines.map(({ kind, verdict, reason }) => ({ kind, verdict, reason }))).toEqual([
+      {
+        kind: 'green',
+        verdict: 'fail',
+        reason: 'a green step with no red before it: production nobody specified first',
+      },
+      { kind: 'red', verdict: 'pass', reason: undefined },
+      { kind: 'neutral', verdict: 'pass', reason: undefined },
+      { kind: 'green', verdict: 'pass', reason: undefined },
+      {
+        kind: 'green',
+        verdict: 'fail',
+        reason: 'a green step with no red before it: production nobody specified first',
+      },
+    ]);
+  });
 });
