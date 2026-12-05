@@ -135,4 +135,28 @@ describe('stepsCheck', () => {
     expect(endsOnGreen.waiting).toEqual([]);
     expect([endsOnRed.ready, endsOnGreen.ready, failsOnTheWay.ready]).toEqual([false, true, false]);
   });
+
+  it('fails a refactor that adds a test file, and lets one move tests and production', () => {
+    const report = stepsCheck([
+      commit('refactor(git): one parser for real and null', [
+        { path: 'src/infrastructure/git.ts', change: 'modified' },
+        { path: 'src/infrastructure/gitLog.ts', change: 'added' },
+        { path: 'tests/infrastructure/gitContract.ts', change: 'modified' },
+        { path: 'tests/infrastructure/gitLog.test.ts', change: 'renamed' },
+      ]),
+      commit('refactor(steps): split the rules', [
+        { path: 'src/logic/steps.ts', change: 'modified' },
+        { path: 'tests/logic/stepsRules.test.ts', change: 'added' },
+      ]),
+    ]);
+
+    expect(report.lines.map(({ verdict, reason }) => ({ verdict, reason }))).toEqual([
+      { verdict: 'pass', reason: undefined },
+      {
+        verdict: 'fail',
+        reason:
+          'a refactor that adds a test: tests/logic/stepsRules.test.ts; a new test is a red step',
+      },
+    ]);
+  });
 });
