@@ -94,7 +94,21 @@ export const stepsCheck = (commits: Commit[]): StepsReport => {
   return { lines, waiting, ready };
 };
 
+const TAGS: Record<StepVerdict, string> = { pass: 'ok  ', note: 'NOTE', fail: 'FAIL' };
+const short = (hash: string): string => hash.slice(0, 7);
+
+// What `ekohacks steps check` prints: a line per commit, the reason indented beneath any that
+// is not ok, then whether the branch is ready to push and, if not, what is in the way.
 export const stepsLines = (report: StepsReport): string[] => {
-  void report;
-  return [];
+  const lines = report.lines.flatMap(({ hash, subject, kind, verdict, reason }) => [
+    `  ${TAGS[verdict]}  ${kind.padEnd(8)} ${short(hash)} ${subject}`,
+    ...(reason === undefined ? [] : [`        ${reason}`]),
+  ]);
+  const fails = report.lines.filter(({ verdict }) => verdict === 'fail').length;
+  const inTheWay = [
+    ...report.waiting.map(({ hash }) => `${short(hash)} waits for its green`),
+    ...(fails === 0 ? [] : [fails === 1 ? '1 step fails' : `${fails} steps fail`]),
+  ];
+  const verdict = report.ready ? '  ready to push' : `  not ready to push: ${inTheWay.join('; ')}`;
+  return [...lines, '', verdict];
 };

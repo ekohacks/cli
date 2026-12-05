@@ -26,6 +26,7 @@ import { gateCheck, type RepoFile } from './logic/gate.ts';
 import { preflight } from './logic/preflight.ts';
 import { release } from './logic/release.ts';
 import { ship } from './logic/ship.ts';
+import { stepsCheck, stepsLines } from './logic/steps.ts';
 import {
   storiesArchive,
   storiesCreate,
@@ -41,6 +42,7 @@ const USAGE = [
   '       ekohacks docs sync [--dry-run]',
   '       ekohacks docs draft [--yes]',
   '       ekohacks gate check',
+  '       ekohacks steps check [<range>]',
   '       ekohacks stories fetch <team> [<column> [out.json]]',
   '       ekohacks stories archive <team> <column> [--yes]',
   '       ekohacks stories create <team> <backlog.json> [--yes] [--dry-run]',
@@ -230,6 +232,28 @@ if (command === 'gate') {
   const report = gateCheck({ files, paths });
   printChecks(report.checks);
   process.exit(report.checks.every((check) => check.passed) ? 0 : 1);
+}
+
+if (command === 'steps') {
+  if (rest[0] !== 'check' || rest.length > 2) {
+    console.error(USAGE);
+    process.exit(2);
+  }
+  // The branch's commits since main unless a range is given; the policy judges, and the
+  // command exits 0 only when the branch is ready to push (observatory ADR 0024).
+  const range = rest[1] ?? 'main..HEAD';
+  let commits;
+  try {
+    commits = await GitWrapper.create().commitsInRange(range);
+  } catch {
+    console.error(`stopped: git cannot read the range ${range}`);
+    process.exit(1);
+  }
+  const report = stepsCheck(commits);
+  for (const line of stepsLines(report)) {
+    console.log(line);
+  }
+  process.exit(report.ready ? 0 : 1);
 }
 
 if (command === 'stories') {
