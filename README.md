@@ -16,6 +16,8 @@ The third command is `ekohacks stories`, specified in stories [11](stories/11-st
 
 The fourth command is `ekohacks gate check`, specified in [`stories/16-gate-check.md`](stories/16-gate-check.md): observatory ADR 0023, the gate contract every EkoHacks repository converges on, as named checks. It reads a repository's `package.json` or `gate.sh`, its pre-push hook, its README and its workflows, and names the drift: a gate that runs the changed-only shortcut, a hook that runs something else, a format check that reads untracked files, a coverage threshold, a wrapper with a narrow test and no contract list. Born from the audit of five repositories on 2 November 2026, where three hooks ran zero tests on a fixture-only push.
 
+The fifth command is `ekohacks steps check`, specified in [`stories/17-steps-check.md`](stories/17-steps-check.md): observatory ADR 0024, red then green read from a branch's history. It reads the commits since `main` (or a range you give it), takes each one's step from its Conventional Commits type, and names what is out of order: a green with no red before it, a green that touches a test, a refactor that adds one, a red still waiting for its green. A red that touches production is a note, since a stub is allowed. It exits 0 only when the branch is ready to push, and it passed the branch that built it.
+
 ## How this is built
 
 - A tested core policy behind nullable infrastructure, in the style of [James Shore's Testing Without Mocks](https://www.jamesshore.com/v2/projects/nullables): real wrappers around `git`, `gh` and `npm`, each with a `createNull()` that answers with configurable responses and records what was asked of it. No mocks, no spies.

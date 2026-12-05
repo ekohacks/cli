@@ -2,6 +2,30 @@
 
 All notable changes to `ekohacks` are recorded here.
 
+## 0.9.0
+
+### Added
+
+- **`ekohacks steps check` reads red then green from a branch's history.** It takes each
+  commit since `main`, or a range you give it, names its step from the Conventional Commits
+  type (`test` red, `feat` and `fix` green, the rest neutral) and fails a green with no red
+  before it, a green that touches a test, and a refactor that adds one. A red that touches
+  production is a note, since a stub is allowed. It exits 0 only when no red waits for its
+  green and nothing fails: ready to push. Observatory ADR 0024 as a command, specified in
+  [story 17](stories/17-steps-check.md).
+- **`ekohacks gate check` names a repository's drift from the gate contract.** It reads
+  `package.json` or `gate.sh`, the pre-push hook, the README and the workflows, and names
+  each rule of observatory ADR 0023 a repository breaks: a gate that runs the changed-only
+  shortcut, a hook or CI that runs something else, a format check that reads untracked
+  files, a coverage threshold, a wrapper with a narrow test and no contract list. Specified
+  in [story 16](stories/16-gate-check.md).
+
+### Fixed
+
+- **npm failures keep their message under `npm run -s`.** A parent's silent flag reached the
+  child npm through the environment and emptied its stderr, so a missing package looked like
+  any other failure. The npm wrapper now passes `--loglevel=error` itself.
+
 ## 0.8.0
 
 ### Added
