@@ -93,3 +93,8 @@ export const stepsCheck = (commits: Commit[]): StepsReport => {
   const ready = waiting.length === 0 && lines.every(({ verdict }) => verdict !== 'fail');
   return { lines, waiting, ready };
 };
+
+export const stepsLines = (report: StepsReport): string[] => {
+  void report;
+  return [];
+};

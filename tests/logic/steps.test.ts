@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Commit } from '../../src/infrastructure/git.ts';
-import { stepsCheck } from '../../src/logic/steps.ts';
+import { stepsCheck, stepsLines } from '../../src/logic/steps.ts';
 
 const commit = (subject: string, files: Commit['files'] = []): Commit => ({
   hash: subject.length.toString(16).padStart(40, '0'),
@@ -158,5 +158,42 @@ describe('stepsCheck', () => {
           'a refactor that adds a test: tests/logic/stepsRules.test.ts; a new test is a red step',
       },
     ]);
+  });
+
+  it('prints one line per commit, a reason under any that is not ok, then whether to push', () => {
+    const at = (hash: string, subject: string, files: Commit['files']): Commit => ({
+      hash: hash.padEnd(40, '0'),
+      subject,
+      files,
+    });
+    const report = stepsCheck([
+      at('ad8b657', 'test(gate): the specification', [
+        { path: 'src/logic/gate.ts', change: 'added' },
+        { path: 'tests/logic/gate.test.ts', change: 'added' },
+      ]),
+      at('d3006ec', 'feat(gate): gate check', [{ path: 'src/logic/gate.ts', change: 'modified' }]),
+      at('83a3333', 'chore(gate): tracked files only', [
+        { path: 'package.json', change: 'modified' },
+      ]),
+      at('fece0c2', 'feat(contracts): the nulls', [
+        { path: 'tests/infrastructure/gitContract.ts', change: 'modified' },
+      ]),
+      at('e7f6f89', 'test(gate): a continued line', [
+        { path: 'tests/logic/gate.test.ts', change: 'modified' },
+      ]),
+    ]);
+
+    expect(stepsLines(report)).toEqual([
+      '  NOTE  red      ad8b657 test(gate): the specification',
+      '        a red step that touches production: src/logic/gate.ts; check it is only a stub',
+      '  ok    green    d3006ec feat(gate): gate check',
+      '  ok    neutral  83a3333 chore(gate): tracked files only',
+      '  FAIL  green    fece0c2 feat(contracts): the nulls',
+      '        a green step with no red before it: production nobody specified first',
+      '  ok    red      e7f6f89 test(gate): a continued line',
+      '',
+      '  not ready to push: e7f6f89 waits for its green; 1 step fails',
+    ]);
+    expect(stepsLines(stepsCheck([]))).toEqual(['', '  ready to push']);
   });
 });
