@@ -1,1 +1,4 @@
 npm run gate
+# The steps in order before they integrate (observatory ADR 0024). This repo is ekohacks
+# itself, so it runs its own source; another repo runs `npx --no ekohacks steps check`.
+node src/cli.ts steps check origin/main..HEAD
