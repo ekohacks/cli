@@ -34,4 +34,26 @@ describe('stepsCheck', () => {
       ['build', 'neutral'],
     ]);
   });
+
+  it('names the production files a red commit touches as a note, not a failure', () => {
+    const report = stepsCheck([
+      commit('test(gate): the specification of gate check', [
+        { path: 'stories/16-gate-check.md', change: 'added' },
+        { path: 'src/logic/gate.ts', change: 'added' },
+        { path: 'tests/logic/gate.test.ts', change: 'added' },
+      ]),
+      commit('test(gate): a backslash-continued line is one line', [
+        { path: 'tests/logic/gate.test.ts', change: 'modified' },
+        { path: 'src/logic/beside.test.ts', change: 'added' },
+      ]),
+    ]);
+
+    expect(report.lines.map(({ verdict, reason }) => ({ verdict, reason }))).toEqual([
+      {
+        verdict: 'note',
+        reason: 'a red step that touches production: src/logic/gate.ts; check it is only a stub',
+      },
+      { verdict: 'pass', reason: undefined },
+    ]);
+  });
 });
