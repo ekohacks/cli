@@ -32,13 +32,22 @@ const isProduction = (path: string): boolean => path.startsWith('src/') && !isTe
 type Judgement = Pick<StepLine, 'verdict' | 'reason'>;
 
 // A red step may add a stub so its test type-checks, and only a reader can tell a stub from
-// an implementation, so production in a red commit is named, not failed.
+// an implementation, so production in a red commit is named, not failed. A green step
+// carries no new specification: a test it touches belongs in a red step of its own.
 const judge = (kind: StepKind, files: Commit['files']): Judgement => {
-  const production = files.map(({ path }) => path).filter(isProduction);
+  const paths = files.map(({ path }) => path);
+  const production = paths.filter(isProduction);
+  const tests = paths.filter(isTest);
   if (kind === 'red' && production.length > 0) {
     return {
       verdict: 'note',
       reason: `a red step that touches production: ${production.join(', ')}; check it is only a stub`,
+    };
+  }
+  if (kind === 'green' && tests.length > 0) {
+    return {
+      verdict: 'fail',
+      reason: `a green step that touches tests: ${tests.join(', ')}; a test is specified in its own red step`,
     };
   }
   return { verdict: 'pass' };
