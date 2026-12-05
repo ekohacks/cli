@@ -63,7 +63,8 @@ const judge = (kind: StepKind, files: Commit['files'], redWaiting: boolean): Jud
 };
 
 // Each red pays for one green: a red waits until the next green takes it, and a green that
-// finds none waiting fails.
+// finds none waiting fails. A green takes the oldest red waiting, so what still waits at the
+// end is the latest reds. A branch is ready to push with no red waiting and no failure.
 export const stepsCheck = (commits: Commit[]): StepsReport => {
   let redsWaiting = 0;
   const lines = commits.map(({ hash, subject, files }) => {
@@ -73,5 +74,8 @@ export const stepsCheck = (commits: Commit[]): StepsReport => {
     if (kind === 'green' && redsWaiting > 0) redsWaiting -= 1;
     return line;
   });
-  return { lines, waiting: [], ready: true };
+  const reds = lines.filter(({ kind }) => kind === 'red');
+  const waiting = reds.slice(reds.length - redsWaiting);
+  const ready = waiting.length === 0 && lines.every(({ verdict }) => verdict !== 'fail');
+  return { lines, waiting, ready };
 };
